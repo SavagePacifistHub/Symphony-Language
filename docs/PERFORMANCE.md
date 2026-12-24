@@ -53,3 +53,19 @@ A complete, two-epoch typed training benchmark (32 examples, 256→512→128 arc
 | AdamW | 35.016 ms | 66.350 ms | 1.89× |
 
 Loss matched within numerical rounding. These are small dense-network workloads on one machine, not a guarantee for other networks or LLM training.
+
+
+### JIT and NativeAOT qualification (Windows and Linux)
+
+Qualified run [51668188566](https://github.com/SavagePacifistHub/Symphony-Language/actions/runs/51668188566), same source as the published neural build. Matrix multiplication includes transpose and computation, excludes JSON and process launch. Generic AOT uses portable SIMD on these targets; the optimized x86-64-v3 binary enables AVX/FMA.
+
+| Platform / variant | Scalar median (ms) | Optimized median (ms) | Paired speedup | Requested parallel median (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Linux JIT | 43.881 | 4.171 | 10.47x | 17.603 |
+| Linux generic AOT | 42.078 | 12.513 | 3.36x | 6.528 |
+| Linux AOT x86-64-v3 | 42.099 | 3.798 | 11.10x | 1.974 |
+| Windows JIT | 30.180 | 3.356 | 8.97x | 13.061 |
+| Windows generic AOT | 25.100 | 9.435 | 2.68x | 4.944 |
+| Windows AOT x86-64-v3 | 25.144 | 2.902 | 8.62x | 1.593 |
+
+All variants executed the training, kernel, numeric agreement and JIT/AOT interoperability tests. AOT x86-64-v3 requires a compatible processor; generic AOT remains available for broader compatibility. The publication run rebuilt and requalified packages on both platforms before their upload. Results depend on CPU, runtime, scheduler and source workload; hardware-specific math improvements are not guarantees of end-to-end application acceleration.
