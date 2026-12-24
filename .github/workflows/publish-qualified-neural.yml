@@ -1,0 +1,41 @@
+name: Publish already qualified Symphony neural build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-qualified-neural.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: symphony-public-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm successful exact code qualification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/runs/51668528534 --jq '.head_sha' | grep -Fx 405c65078fb0875b265f64dbdeccdaeb144673db
+          gh api repos/${{ github.repository }}/actions/runs/51668528534/jobs --jq '[.jobs[] | select(.name=="windows" or .name=="linux") | .conclusion] | length == 2 and all(. == "success")' | grep -Fx true
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51668528534
+          pattern: symphony-*
+          merge-multiple: true
+          path: release
+      - name: Replace initial release and publish qualified packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SYMPHONY_QUALIFIED_SHA: 405c65078fb0875b265f64dbdeccdaeb144673db
+        run: python3 .github/scripts/publish-020-neural.py release
