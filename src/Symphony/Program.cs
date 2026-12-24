@@ -4,9 +4,9 @@ using System.Text.Json;
 
 internal static class Program
 {
-    private const string Version = "0.1.53";
+    private const string Version = "0.2.0";
     private const string Usage = """
-        Symphony 0.1.53
+        Symphony 0.2.0
         Usage:
           symphony --version
           symphony lex SOURCE.fgsym [--output FILE.symt1]
@@ -15,6 +15,7 @@ internal static class Program
           symphony validate-source SOURCE.fgsym [--model MODEL.fgsym] [--profile FILE.json]
           symphony analyze-source SOURCE.fgsym [--model MODEL.fgsym] [--profile FILE.json] [--output FILE.json]
           symphony resolve-route AGENT.fgsym --text TEXT --model MODEL.fgsym [--profile FILE.json] [--output FILE.json]
+          symphony run-kernel MODEL.fgsym --input FILE.json [--profile FILE.json] [--output FILE.json]
           symphony compile-reserved SOURCE.fgsym [--profile FILE.json] [--output FILE.symp1]
           symphony inspect PLAN.symp1 [--output FILE]
         Binary artifacts go to stdout unless --output is specified.
@@ -38,13 +39,13 @@ internal static class Program
         var command = args[0];
         var init = command == "profile-init";
         var profileValidation = command == "validate-profile";
-        var sourceValidation = command is "validate-source" or "analyze-source" or "resolve-route";
+        var sourceValidation = command is "validate-source" or "analyze-source" or "resolve-route" or "run-kernel";
         var profileAllowed = sourceValidation || command == "compile-reserved";
         if ((!init && args.Length < 2) ||
             (!init && !profileValidation && !sourceValidation && command is not ("lex" or "compile-reserved" or "inspect")) ||
             (args.Length - (init ? 1 : 2)) % 2 != 0)
             return UsageError();
-        string? modelPath = null, outputPath = null, profilePath = null, routeText = null;
+        string? modelPath = null, outputPath = null, profilePath = null, routeText = null, kernelInput = null;
         for (var i = init ? 1 : 2; i < args.Length; i += 2)
         {
             if (args[i] == "--model" && modelPath is null && sourceValidation)
@@ -53,12 +54,14 @@ internal static class Program
                 profilePath = args[i + 1];
             else if (args[i] == "--text" && routeText is null && command == "resolve-route")
                 routeText = args[i + 1];
+            else if (args[i] == "--input" && kernelInput is null && command == "run-kernel")
+                kernelInput = args[i + 1];
             else if (args[i] == "--output" && outputPath is null &&
                      command is not ("validate-source" or "validate-profile"))
                 outputPath = args[i + 1];
             else return UsageError();
         }
-        if (command == "resolve-route" && routeText is null) return UsageError();
+        if ((command == "resolve-route" && routeText is null) || (command == "run-kernel" && kernelInput is null)) return UsageError();
 
         try
         {
@@ -103,10 +106,16 @@ internal static class Program
                     throw new FormatException("--model is only valid for an agent score.");
                 if (command == "analyze-source")
                     WriteArtifact(SymphonySourceAnalysis.Encode(syntax), outputPath);
+                else if (command == "run-kernel")
+                {
+                    if (syntax.Kernel is null) throw new FormatException("run-kernel requires a model score with a kernel stave.");
+                    var data = ReadBoundedFile(ValidateInputPath(kernelInput!, ".json"), 1, SymphonyKernel.MaximumInputBytes);
+                    WriteArtifact(JsonSerializer.SerializeToUtf8Bytes(syntax.Kernel.Execute(data)), outputPath);
+                }
                 else if (command == "resolve-route")
                 {
                     if (syntax.Role != "agent") throw new FormatException("Routing requires an authored agent score.");
-                    var result = SymphonyRouteRules.Resolve(SymphonyRouteRules.Parse(syntax.Body), routeText!);
+                    var result = SymphonyRouteRules.Resolve(syntax.Routes, routeText!);
                     WriteArtifact(JsonSerializer.SerializeToUtf8Bytes(result, new JsonSerializerOptions
                     {
                         PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true

@@ -27,7 +27,7 @@ function Check([string]$name,[int]$expected,[string[]]$arguments) {
 }
 Push-Location $TestRoot
 try {
-    if((Check version 0 @('--version')) -ne 'Symphony 0.1.53'){throw 'wrong version'}
+    if((Check version 0 @('--version')) -ne 'Symphony 0.2.0'){throw 'wrong version'}
     Check help 0 @('--help') | Out-Null
     Check lex_relative 0 @('lex','one path/Probe.fgsym','--output','Probe.symt1') | Out-Null
     Check validate_absolute 0 @('validate-source',$source) | Out-Null

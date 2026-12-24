@@ -27,11 +27,11 @@ try {
     Copy-Item -LiteralPath "$hostDir/symphony.exe","$root/LICENSE","$root/README.md" -Destination $payloadDir -Force
     Copy-Item -LiteralPath "$runtimePack/LICENSE.TXT" -Destination "$payloadDir/DOTNET-LICENSE.txt" -Force
     Copy-Item -LiteralPath "$runtimePack/THIRD-PARTY-NOTICES.TXT" -Destination "$payloadDir/DOTNET-THIRD-PARTY-NOTICES.txt" -Force
-    $zip = "$OutDir/Symphony-0.1.53-windows-x64.zip"
+    $zip = "$OutDir/Symphony-0.2.0-windows-x64.zip"
     Compress-Archive -LiteralPath (Get-ChildItem -LiteralPath $payloadDir -File).FullName -DestinationPath $zip -Force
     $setupDir = "$root/artifacts/setup-win"
     dotnet publish installer/windows/Setup.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true "-p:PayloadPath=$zip" -o $setupDir
     if ($LASTEXITCODE -ne 0) { throw 'Windows installer build failed.' }
-    Copy-Item -LiteralPath "$setupDir/Symphony-0.1.53-windows-x64-setup.exe" -Destination $OutDir -Force
+    Copy-Item -LiteralPath "$setupDir/Symphony-0.2.0-windows-x64-setup.exe" -Destination $OutDir -Force
     Get-ChildItem -LiteralPath $OutDir -File | Select-Object Name,Length
 } finally { Pop-Location }

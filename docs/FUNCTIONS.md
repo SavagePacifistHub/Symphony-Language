@@ -1,8 +1,8 @@
-# Symphony 0.1.53: keywords, functions and operations
+# Symphony 0.2.0: keywords, functions and operations
 
-This reference catalogs the complete public source declaration vocabulary of Symphony 0.1.53, the registered agent voice families, model profile fields and the operation names from the original language design. It complements the [language reference](LANGUAGE.md).
+This reference catalogs the complete public source declaration vocabulary of Symphony 0.2.0, the registered agent voice families, model profile fields and the operation names from the original language design. It complements the [language reference](LANGUAGE.md).
 
-Symphony is a declarative, score-based AI language. A keyword such as `pulse`, `chord` or `route` is a declaration, not a conventional callable function. **A declaration being recognized is not proof that its intended operation runs.** The final standalone release implements lexing, structural source validation, non-executable reserved-model compilation, profile management, JSON source analysis, deterministic route resolution and plan inspection. It does not execute arbitrary model graphs, training, agents or tools. Route resolution selects role names only.
+Symphony is a declarative, score-based AI language. A keyword such as `pulse`, `chord` or `route` is a declaration, not a conventional callable function. **A declaration being recognized is not proof that its intended operation runs.** The final standalone release implements lexing, structural source validation, non-executable reserved-model compilation, profile management, JSON source analysis, deterministic route resolution and plan inspection. Version 0.2.0 also implements 23 bounded FP32 operators inside an explicit source version 5+ kernel stave. It does not execute arbitrary model graphs, training, agents or tools. Route resolution selects role names only.
 
 ## How to read this reference
 
@@ -135,6 +135,10 @@ The historical guidance specification is descriptive. Public route resolution ac
 - Authored models need tier, tokens, pulse, vm, a nonempty profile_limits stave and terminal cadence. Prototypes require tier; tokens, pulse, vm, profile_limits and terminal cadence are optional. Reserved models permit only tier, reserved reason, profile_limits with `limits` and final end. They cannot include executable declarations.
 - Agents may not declare tier, tokens, pulse, vm or reserved_state. Their model binding and terminal cadence are mandatory. The host checks a supplied authored model, not an installed model catalog.
 
+### Executable kernel declarations (0.2.0)
+
+Inside the source-version 5+ model `kernel` stave: `input NAME`, `constant NAME NUMBER`, `equation RESULT OP ARG...`, `emit NAME`. They are statically checked; `run-kernel` executes them on supplied JSON data. See [complete executable operator signatures](KERNEL.md).
+
 ## 2. Staves
 
 These are all registered stave names. Their purpose is conceptual except for specifically validated structures such as model `profile_limits`.
@@ -155,6 +159,7 @@ These are all registered stave names. Their purpose is conceptual except for spe
 | model | `resources` | Resource budgets. |
 | model | `tool_api` | Intended tool interface policy. |
 | model | `architecture` | Model architecture definitions. |
+| model | `kernel` | Explicit bounded FP32 execution (source version 5+; see KERNEL.md). |
 | agent | `listen` | Agent input reception. |
 | agent | `perceive` | Agent interpretation of input. |
 | agent | `decide` | Decision policy. |
@@ -279,7 +284,7 @@ The standalone source parser checks the exact profile-name/size pair; it does no
 
 ## 5. Original graph operator vocabulary
 
-These 26 names are part of the original design, not an implemented standard library of the standalone host. They explain the intended meaning of the operator names used with graph declarations. No executable signatures or argument counts are promised. The design also described indexed signals, addition, subtraction, multiplication, bounded sums, registered calls, zero initialization and seeded uniform initialization.
+These 26 names are part of the original design. A subset now has explicit executable signatures in the separate bounded kernel; the table below describes the historical design, not a general executable standard library. They explain the intended meaning of the operator names used with graph declarations. For actual signatures, limits and all 23 supported operations (including new operators), consult [KERNEL.md](KERNEL.md). The design also described indexed signals, addition, subtraction, multiplication, bounded sums, registered calls, zero initialization and seeded uniform initialization.
 
 | Operator | Intended operation |
 | --- | --- |
@@ -310,9 +315,11 @@ These 26 names are part of the original design, not an implemented standard libr
 | `SHA256` | SHA-256 digest. |
 | `CRC32_IEEE` | IEEE CRC-32 checksum. |
 
-Note: although the actual standalone host uses CRC-32 for artifact header integrity, that implementation does not make `CRC32_IEEE` callable from a Symphony equation. The original design listed SGD and AdamW optimizers and next-token cross-entropy; none is a standalone training command.
+Note: although the actual standalone host uses CRC-32 for artifact header integrity, that implementation does not make `CRC32_IEEE` callable from a Symphony equation. The original design listed SGD and AdamW optimizers and next-token cross-entropy; none is a standalone training command. The new kernel CROSS_ENTROPY computes a scalar loss only, not gradients or training.
 
 ## 6. Standalone commands that actually run
+
+New: `run-kernel MODEL.fgsym --input INPUT.json [--profile FILE.json] [--output RESULT.json]`; see [the executable kernel catalog](KERNEL.md).
 
 | Command | Behavior |
 | --- | --- |
@@ -344,4 +351,4 @@ The released source is authoritative for what the standalone program actually ch
 - [SymphonySourceAnalysis.cs](../src/Symphony/SymphonySourceAnalysis.cs): validated JSON source metadata.
 - [Program.cs](../src/Symphony/Program.cs): standalone CLI and explicit file/model binding.
 
-The original experimental runtime was discontinued; the public 0.1.53 release adds independent validation and tooling without claiming general neural graph execution.
+The original experimental runtime was discontinued; public development resumes experimentally in 0.2.0 with a bounded kernel and optimized tooling, without claiming general neural graph execution.

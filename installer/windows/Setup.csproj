@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <AssemblyName>Symphony-0.1.53-windows-x64-setup</AssemblyName>
+    <AssemblyName>Symphony-0.2.0-windows-x64-setup</AssemblyName>
     <TargetFramework>net11.0</TargetFramework>
-    <Version>0.1.53</Version>
+    <Version>0.2.0</Version>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PublishSingleFile>true</PublishSingleFile>

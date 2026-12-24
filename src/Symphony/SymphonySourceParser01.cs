@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Text;
 
 namespace Symphony.Language;
@@ -6,7 +5,6 @@ namespace Symphony.Language;
 /// <summary>Parses canonical score structure and validates core model and agent declarations.</summary>
 public static class SymphonySourceParser01
 {
-    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private static readonly HashSet<string> KnownDeclarationKeywords = new(StringComparer.Ordinal)
     {
         "model", "tier", "tokens", "pulse", "vm", "voice", "tensor", "equation", "motif", "chord",
@@ -22,7 +20,7 @@ public static class SymphonySourceParser01
     private static readonly HashSet<string> ModelStaves = new(StringComparer.OrdinalIgnoreCase)
     {
         "tokenizer", "network", "inference", "practice", "memory", "checkpoint", "profile_limits",
-        "behavior", "diagnostics", "knowledge", "output_safety", "resources", "tool_api", "architecture"
+        "behavior", "diagnostics", "knowledge", "output_safety", "resources", "tool_api", "architecture", "kernel"
     };
     private static readonly HashSet<string> AgentStaves = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -43,8 +41,7 @@ public static class SymphonySourceParser01
     public static SymphonySourceDocument Parse(ReadOnlySpan<byte> source, SymphonyResourceProfile? profile = null)
     {
         profile ??= SymphonyResourceProfile.Default;
-        var lexical = SymphonyLex01.Encode(source);
-        var records = ReadLexicalRecords(lexical);
+        var records = SymphonyLex01.Tokenize(source, out _);
         var index = 0;
 
         if (index < records.Count && IsRecord(records[index], "forge", "domain", "symph"))
@@ -118,6 +115,8 @@ public static class SymphonySourceParser01
                 var allowedStaves = role == "model" ? ModelStaves : AgentStaves;
                 if (!allowedStaves.Contains(tokens[1]))
                     throw At(record, $"stave '{tokens[1]}' is not declared for role {role}");
+                if (string.Equals(tokens[1], "kernel", StringComparison.OrdinalIgnoreCase) && version < 5)
+                    throw At(record, "kernel requires source version 5 or later");
                 if (!staveNames.Add(tokens[1]))
                     throw At(record, "stave name is duplicated");
                 activeStave = tokens[1];
@@ -138,7 +137,12 @@ public static class SymphonySourceParser01
             }
             else
             {
-                if (!KnownDeclarationKeywords.Contains(tokens[0]))
+                if (string.Equals(activeStave, "kernel", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (tokens[0] is not ("input" or "constant" or "equation" or "emit"))
+                        throw At(record, "kernel supports input, constant, equation and emit only");
+                }
+                else if (!KnownDeclarationKeywords.Contains(tokens[0]))
                     throw At(record, $"unknown Symphony declaration '{tokens[0]}'");
                 if (activeStave is null && StaveOnlyDeclarations.Contains(tokens[0]))
                     throw At(record, $"'{tokens[0]}' declarations must appear inside a stave");
@@ -172,7 +176,11 @@ public static class SymphonySourceParser01
             if (state == "authored")
                 ValidateAuthoredCrossFieldLimits(body);
         }
-        return new SymphonySourceDocument(version, role, state, scoreName, Array.AsReadOnly(body.ToArray()));
+        return new SymphonySourceDocument(version, role, state, scoreName, body.AsReadOnly())
+        {
+            Kernel = role == "model" ? SymphonyKernel.Compile(body) : null,
+            Routes = role == "agent" ? SymphonyRouteRules.Parse(body) : []
+        };
     }
 
     private static void ValidateModelHeaderDeclarations(
@@ -206,7 +214,6 @@ public static class SymphonySourceParser01
                 if (voice.Tokens.Count < 2 || !SymphonyVoiceVocabulary01.IsRegisteredAgentFamily(voice.Tokens[1]))
                     throw At(voice, "agent voice must begin with a registered voice family");
             }
-            _ = SymphonyRouteRules.Parse(body);
             ValidateTerminalCadence(body, required: true);
             return;
         }
@@ -409,52 +416,13 @@ public static class SymphonySourceParser01
         value.Equals("weak", StringComparison.OrdinalIgnoreCase) ||
         value.Equals("very_light", StringComparison.OrdinalIgnoreCase);
 
-    private static List<SymphonySourceLine> ReadLexicalRecords(ReadOnlySpan<byte> artifact)
+    private static bool IsRecord(SymphonySourceLine record, params string[] expected)
     {
-        if (artifact.Length < SymphonyLex01.HeaderBytes ||
-            !artifact[..8].SequenceEqual("SYMT1\0\0\0"u8))
-            throw new FormatException("Symphony lexer returned an invalid SYMT1 stream.");
-
-        var count = BinaryPrimitives.ReadUInt32LittleEndian(artifact[16..]);
-        var declaredBytes = BinaryPrimitives.ReadUInt32LittleEndian(artifact[20..]);
-        if (declaredBytes != artifact.Length - SymphonyLex01.HeaderBytes)
-            throw new FormatException("Symphony SYMT1 body length is inconsistent.");
-
-        var records = new List<SymphonySourceLine>(checked((int)count));
-        var offset = SymphonyLex01.HeaderBytes;
-        for (var recordIndex = 0u; recordIndex < count; recordIndex++)
-        {
-            if (artifact.Length - offset < 4)
-                throw new FormatException("Symphony SYMT1 record header is truncated.");
-            var line = BinaryPrimitives.ReadUInt16LittleEndian(artifact[offset..]);
-            var tokenCount = BinaryPrimitives.ReadUInt16LittleEndian(artifact[(offset + 2)..]);
-            offset += 4;
-            if (tokenCount == 0)
-                throw new FormatException("Symphony SYMT1 records must contain at least one token.");
-
-            var tokens = new string[tokenCount];
-            for (var tokenIndex = 0; tokenIndex < tokenCount; tokenIndex++)
-            {
-                if (artifact.Length - offset < 2)
-                    throw new FormatException("Symphony SYMT1 token length is truncated.");
-                var tokenBytes = BinaryPrimitives.ReadUInt16LittleEndian(artifact[offset..]);
-                offset += 2;
-                if (tokenBytes == 0 || tokenBytes > artifact.Length - offset)
-                    throw new FormatException("Symphony SYMT1 token length is invalid.");
-                tokens[tokenIndex] = StrictUtf8.GetString(artifact.Slice(offset, tokenBytes));
-                offset += tokenBytes;
-            }
-            records.Add(new SymphonySourceLine(line, Array.AsReadOnly(tokens), null));
-        }
-
-        if (offset != artifact.Length)
-            throw new FormatException("Symphony SYMT1 stream has trailing bytes.");
-        return records;
+        if (record.Tokens.Count != expected.Length) return false;
+        for (var i = 0; i < expected.Length; i++)
+            if (!EqualsToken(record.Tokens[i], expected[i])) return false;
+        return true;
     }
-
-    private static bool IsRecord(SymphonySourceLine record, params string[] expected) =>
-        record.Tokens.Count == expected.Length &&
-        record.Tokens.Zip(expected).All(pair => EqualsToken(pair.First, pair.Second));
 
     private static bool EqualsToken(string actual, string expected) =>
         actual.Equals(expected, StringComparison.OrdinalIgnoreCase);
@@ -477,6 +445,10 @@ public sealed record SymphonySourceDocument(
     string Role,
     string State,
     string ScoreName,
-    IReadOnlyList<SymphonySourceLine> Body);
+    IReadOnlyList<SymphonySourceLine> Body)
+{
+    public SymphonyKernel.Plan? Kernel { get; init; }
+    public IReadOnlyList<SymphonyRouteRules.Rule> Routes { get; init; } = [];
+}
 
 public sealed record SymphonySourceLine(int Line, IReadOnlyList<string> Tokens, string? Stave);

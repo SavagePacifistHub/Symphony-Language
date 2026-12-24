@@ -1,8 +1,8 @@
 # Symphony Language
 
-**Symphony 0.1.53** is an experimental, domain-specific programming language designed for defining AI models, agents, neural graphs, and bounded operations.
+**Symphony 0.2.0** is an experimental, domain-specific programming language designed for defining AI models, agents, neural graphs, and bounded operations.
 
-The original experimental runtime development was discontinued due to insufficient runtime performance. The independent public 0.1.53 release adds configurable resource profiles and standalone tooling. Anyone may study, use, modify, or extend the language.
+The original experimental runtime development was discontinued due to insufficient runtime performance. The independent public 0.1.53 release introduced configurable resource profiles and standalone tooling. Version 0.2.0 resumes public experimentation with faster parsing and 23 executable FP32 vector operators. Anyone may study, use, modify, or extend the language.
 
 ## Overview
 
@@ -15,6 +15,8 @@ Symphony uses the `.fgsym` source format and a score-based structure inspired by
 - Bounded source processing and checks for invalid declarations.
 - Generation of SYMT1 lexical artifacts and non-executable SYMP1 plans for reserved model profiles.
 - Inspection and validation of SYMP1 plans.
+- Direct canonical source parsing, reduced lexical allocations and single-pass routing normalization.
+- Explicit bounded FP32 kernel execution: arithmetic, activations, reductions, softmax, cross-entropy, gather and one-hot.
 - Independently configurable public validation ceilings, custom vocabulary-size declarations, JSON source analysis, and deterministic text-to-role routing.
 
 Symphony is **not** a general-purpose neural network execution framework. A general compiler and runtime for arbitrary model training and inference were not completed. Declared operations are not necessarily executable by the standalone host.
@@ -27,17 +29,17 @@ Download packages from the [Releases](https://github.com/SavagePacifistHub/Symph
 
 | Package | Platform |
 | --- | --- |
-| `Symphony-0.1.53-windows-x64-setup.exe` | Windows per-user installer |
-| `Symphony-0.1.53-linux-x64-install.sh` | Linux per-user installer |
-| `Symphony-0.1.53-windows-x64.zip` | Windows portable ZIP |
-| `Symphony-0.1.53-linux-x64.zip` | Linux portable ZIP |
+| `Symphony-0.2.0-windows-x64-setup.exe` | Windows per-user installer |
+| `Symphony-0.2.0-linux-x64-install.sh` | Linux per-user installer |
+| `Symphony-0.2.0-windows-x64.zip` | Windows portable ZIP |
+| `Symphony-0.2.0-linux-x64.zip` | Linux portable ZIP |
 
 ### Windows
 
 Run the setup executable from a terminal. It installs to `%LOCALAPPDATA%\Programs\Symphony` and adds that directory to the current user's PATH. Open a new terminal afterward.
 
 ```powershell
-.\Symphony-0.1.53-windows-x64-setup.exe
+.\Symphony-0.2.0-windows-x64-setup.exe
 symphony --version
 ```
 
@@ -46,7 +48,7 @@ For a custom directory use `--prefix "D:\Tools\Symphony"`. Use `--no-path` to le
 ### Linux
 
 ```sh
-sh Symphony-0.1.53-linux-x64-install.sh
+sh Symphony-0.2.0-linux-x64-install.sh
 symphony --version
 ```
 
@@ -66,6 +68,7 @@ symphony validate-source model.fgsym --profile public.json
 symphony validate-source agent.fgsym --model model.fgsym --profile public.json
 symphony analyze-source model.fgsym --profile public.json --output analysis.json
 symphony resolve-route agent.fgsym --model model.fgsym --text "build a project"
+symphony run-kernel model.fgsym --input input.json --output result.json
 symphony compile-reserved model.fgsym --output model.symp1
 symphony inspect model.symp1
 ```
@@ -100,7 +103,7 @@ See the [language reference](docs/LANGUAGE.md) for the source contract and the [
 
 ## Language status
 
-Existing source and artifact formats are retained; 0.1.53 adds explicit custom-vocabulary declarations, routing validation and independent public resource profiles. The general execution runtime remains incomplete. Independent modifications and forks are welcome.
+Existing source and artifact formats are retained. The new optional source version 5 kernel stave supports a bounded execution subset; see [kernel reference](docs/KERNEL.md), [performance measurements](docs/PERFORMANCE.md), and the complete function catalog. The general execution runtime remains incomplete. Independent modifications and forks are welcome.
 
 ## License
 

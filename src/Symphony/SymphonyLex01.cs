@@ -24,6 +24,33 @@ public static class SymphonyLex01
     /// <summary>Tokenizes one UTF-8 Symphony source into the bounded SYMT1 interchange form.</summary>
     public static byte[] Encode(ReadOnlySpan<byte> source)
     {
+        var records = Tokenize(source, out var bodyBytes);
+        var result = new byte[checked(HeaderBytes + bodyBytes)];
+        "SYMT1\0\0\0"u8.CopyTo(result);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(12), LanguageId);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(16), (uint)records.Count);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(20), (uint)bodyBytes);
+        var offset = HeaderBytes;
+        foreach (var record in records)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(offset), checked((ushort)record.Line));
+            BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(offset + 2), checked((ushort)record.Tokens.Count));
+            offset += 4;
+            foreach (var token in record.Tokens)
+            {
+                BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(offset), checked((ushort)token.Length));
+                offset += 2;
+                offset += Encoding.ASCII.GetBytes(token.AsSpan(), result.AsSpan(offset));
+            }
+        }
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(24), Crc32.Compute(result.AsSpan(0, HeaderBytes)));
+        return result;
+    }
+
+    // Shared canonical scanner: semantic parsing no longer serializes and decodes SYMT1.
+    internal static List<SymphonySourceLine> Tokenize(ReadOnlySpan<byte> source, out int bodyBytes)
+    {
         if (source.Length is 0 or > MaxSourceBytes)
             throw new FormatException("Symphony source is empty or exceeds its byte limit.");
 
@@ -48,8 +75,8 @@ public static class SymphonyLex01
         if (lines.Length > MaxLines)
             throw new FormatException("Symphony source exceeds its line limit.");
 
-        using var body = new MemoryStream(Math.Min(source.Length, MaxArtifactBytes - HeaderBytes));
-        ushort records = 0;
+        var records = new List<SymphonySourceLine>(lines.Length);
+        bodyBytes = 0;
         var headerRecordCount = 5;
         for (var index = 0; index < lines.Length; index++)
         {
@@ -67,17 +94,17 @@ public static class SymphonyLex01
             var tokens = trimmed.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
             if (tokens.Length > MaxTokensPerLine)
                 throw AtLine(index, "line contains too many tokens");
-            if (records == ushort.MaxValue)
+            if (records.Count == ushort.MaxValue)
                 throw AtLine(index, "record count overflow");
 
             // A standalone forge splits the domain declaration into one more header record.
-            if (records == 0 && tokens.Length == 1
+            if (records.Count == 0 && tokens.Length == 1
                 && string.Equals(tokens[0], "forge", StringComparison.OrdinalIgnoreCase))
                 headerRecordCount = 6;
 
             // Header identifiers and enum values are case-insensitive. Keep
             // the score symbol's spelling, then normalize body keywords only.
-            if (records < headerRecordCount)
+            if (records.Count < headerRecordCount)
             {
                 for (var tokenIndex = 0; tokenIndex < tokens.Length; tokenIndex++)
                     tokens[tokenIndex] = tokens[tokenIndex].ToLowerInvariant();
@@ -87,36 +114,20 @@ public static class SymphonyLex01
                 tokens[0] = tokens[0].ToLowerInvariant();
             }
 
-            WriteU16(body, checked((ushort)(index + 1)));
-            WriteU16(body, checked((ushort)tokens.Length));
+            bodyBytes += 4;
             foreach (var token in tokens)
             {
                 ValidateToken(token, index);
-                var bytes = Encoding.ASCII.GetBytes(token);
-                WriteU16(body, checked((ushort)bytes.Length));
-                body.Write(bytes);
+                bodyBytes += 2 + token.Length;
             }
-
-            records++;
-            if (body.Length > MaxArtifactBytes - HeaderBytes)
+            records.Add(new SymphonySourceLine(index + 1, Array.AsReadOnly(tokens), null));
+            if (bodyBytes > MaxArtifactBytes - HeaderBytes)
                 throw AtLine(index, "token stream exceeds its artifact limit");
         }
 
-        if (records == 0)
+        if (records.Count == 0)
             throw new FormatException("Symphony source contains no declarations.");
-
-        var result = new byte[checked(HeaderBytes + (int)body.Length)];
-        "SYMT1\0\0\0"u8.CopyTo(result);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), 1);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(12), LanguageId);
-        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(14), 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(16), records);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(20), checked((uint)body.Length));
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(24), 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(28), 0);
-        body.GetBuffer().AsSpan(0, checked((int)body.Length)).CopyTo(result.AsSpan(HeaderBytes));
-        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(24), Crc32.Compute(result.AsSpan(0, HeaderBytes)));
-        return result;
+        return records;
     }
 
     private static void ValidateToken(string token, int lineIndex)
@@ -133,13 +144,6 @@ public static class SymphonyLex01
 
     private static FormatException AtLine(int zeroBasedLine, string message) =>
         new($"Symphony line {zeroBasedLine + 1}: {message}.");
-
-    private static void WriteU16(Stream stream, ushort value)
-    {
-        Span<byte> bytes = stackalloc byte[2];
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes, value);
-        stream.Write(bytes);
-    }
 
     private static class Crc32
     {

@@ -1,6 +1,6 @@
-# Symphony 0.1.53 language reference
+# Symphony 0.2.0 language reference
 
-This is the standalone public source contract, not a promise of general neural-network execution. The standalone host implements lexical analysis, canonical score validation, reserved-model lowering, and plan inspection.
+This is the standalone public source contract, not a promise of general neural-network execution. The standalone host implements lexical analysis, canonical score validation, reserved-model lowering, plan inspection, and explicit bounded FP32 vector kernel execution.
 
 For a complete catalog of keywords such as `pulse`, `chord`, and `route`, see the [keyword, function and operation reference](FUNCTIONS.md).
 
@@ -34,7 +34,7 @@ The ordered header fields are:
 
 A score ends with a final `end`. The domain identifier is preserved for source compatibility; the standalone host requires no companion compiler or engine.
 
-A stave is opened by `stave NAME` and closed by `endstave`. Staves cannot nest or repeat. Model staves: tokenizer, network, inference, practice, memory, checkpoint, profile_limits, behavior, diagnostics, knowledge, output_safety, resources, tool_api, architecture. Agent staves: listen, perceive, decide, perform, registry, role_guidance, routing, scheduler.
+A stave is opened by `stave NAME` and closed by `endstave`. Staves cannot nest or repeat. Model staves: tokenizer, network, inference, practice, memory, checkpoint, profile_limits, behavior, diagnostics, knowledge, output_safety, resources, tool_api, architecture, kernel (source version 5+). Agent staves: listen, perceive, decide, perform, registry, role_guidance, routing, scheduler.
 
 Declarations `voice`, `tensor`, `scratch`, `equation`, `motif` and `chord` belong inside a stave. The structural parser does not imply that every tensor or equation declaration can be lowered to an executable plan.
 
@@ -50,7 +50,7 @@ Authored models declare exactly one supported `tier` (strongest, strong, medium,
 
 A reserved model declares a tier, one `reserved_state` reason, and one profile_limits stave. It cannot contain executable declarations. `compile-reserved` validates the source and produces a **non-runnable** SYMP1 role-3 plan. It does not lower the full model graph or its limit values.
 
-Prototype models describe prospective profiles, not trained executable models.
+Prototype models describe prospective profiles, not trained executable models. Version 5+ authored/prototype models may explicitly declare a bounded executable kernel stave (see [KERNEL.md](KERNEL.md)); this does not enable general model inference.
 
 ## Agents
 
@@ -66,6 +66,8 @@ The routing stave permits ordered `route PRIMARY SECONDARY TERMS SECONDARY_TERMS
 - `resolve-route AGENT.fgsym --model MODEL.fgsym --text TEXT [--profile FILE.json]`: evaluate routing rules and emit the selected roles as JSON.
 
 A profile JSON has schema 1 and a limits object; omitted values inherit public defaults. The profile does not automatically allocate resources. See [FUNCTIONS.md](FUNCTIONS.md#4-model-profile-fields) for the field catalog.
+
+- `run-kernel MODEL.fgsym --input INPUT.json [--profile FILE.json] [--output FILE.json]`: validate and execute an explicit bounded FP32 kernel.
 
 ## Artifacts
 

@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Optimize>true</Optimize></PropertyGroup><ItemGroup><Reference Include="symphony"><HintPath>$(SymphonyDll)</HintPath></Reference></ItemGroup></Project>

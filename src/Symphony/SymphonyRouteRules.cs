@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace Symphony.Language;
 
@@ -74,13 +73,21 @@ public static class SymphonyRouteRules
     private static string Normalize(string value)
     {
         var builder = new StringBuilder(value.Length);
+        var pendingSpace = false;
         foreach (var character in value.Normalize(NormalizationForm.FormD))
         {
             if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark) continue;
             var c = character is 'ł' or 'Ł' ? 'l' : char.ToLowerInvariant(character);
-            builder.Append(char.IsWhiteSpace(c) || c is '_' or '-' ? ' ' : c);
+            if (char.IsWhiteSpace(c) || c is '_' or '-')
+            {
+                pendingSpace = builder.Length != 0;
+                continue;
+            }
+            if (pendingSpace) builder.Append(' ');
+            builder.Append(c);
+            pendingSpace = false;
         }
-        return Regex.Replace(builder.ToString(), " +", " ", RegexOptions.CultureInvariant).Trim();
+        return builder.ToString();
     }
 
     private static FormatException Invalid(SymphonySourceLine line, string message) =>

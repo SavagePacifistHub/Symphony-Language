@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory(prefix="symphony-qualification-") as workdir:
     (root / "wrong.txt").write_text(source.read_text())
     def cli(name, expected, *args):
         return run(name, [exe,*args], expected)
-    assert cli("version",0,"--version").strip() == b"Symphony 0.1.53"
+    assert cli("version",0,"--version").strip() == b"Symphony 0.2.0"
     cli("help",0,"--help")
     cli("lex_relative",0,"lex","one path/Probe.fgsym","--output","Probe.symt1")
     cli("validate_absolute",0,"validate-source",source)

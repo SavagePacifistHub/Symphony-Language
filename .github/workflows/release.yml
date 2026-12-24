@@ -2,7 +2,7 @@ name: Build and verify standalone Symphony
 
 on:
   push:
-    branches: [main]
+    branches: [main, "release/0.2.0"]
     paths:
       - 'src/**'
       - 'installer/**'
@@ -30,17 +30,19 @@ jobs:
         run: ./installer/windows/package.ps1
       - name: Qualify Windows installer and installed host
         shell: pwsh
-        run: ./tests/windows-setup-smoke.ps1 -Installer ./artifacts/release/Symphony-0.1.53-windows-x64-setup.exe -TestRoot ./artifacts/windows-qualification
+        run: ./tests/windows-setup-smoke.ps1 -Installer ./artifacts/release/Symphony-0.2.0-windows-x64-setup.exe -TestRoot ./artifacts/windows-qualification
       - name: Qualify portable Windows ZIP and public features
         shell: pwsh
         run: |
-          Expand-Archive -LiteralPath ./artifacts/release/Symphony-0.1.53-windows-x64.zip -DestinationPath ./artifacts/portable-win
+          Expand-Archive -LiteralPath ./artifacts/release/Symphony-0.2.0-windows-x64.zip -DestinationPath ./artifacts/portable-win
           python tests/v53-smoke.py ./artifacts/portable-win/symphony.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/v20-kernel.py ./artifacts/portable-win/symphony.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: symphony-windows
-          path: artifacts/release/Symphony-0.1.53-windows-x64*
+          path: artifacts/release/Symphony-0.2.0-windows-x64*
           if-no-files-found: error
 
   linux:
@@ -53,16 +55,17 @@ jobs:
       - name: Build Linux packages
         run: sh installer/linux/package.sh
       - name: Qualify Linux installer and installed host
-        run: python3 tests/linux-setup-smoke.py artifacts/release/Symphony-0.1.53-linux-x64-install.sh
+        run: python3 tests/linux-setup-smoke.py artifacts/release/Symphony-0.2.0-linux-x64-install.sh
       - name: Qualify portable Linux ZIP and public features
         run: |
-          unzip -q artifacts/release/Symphony-0.1.53-linux-x64.zip -d artifacts/portable-linux
+          unzip -q artifacts/release/Symphony-0.2.0-linux-x64.zip -d artifacts/portable-linux
           chmod +x artifacts/portable-linux/symphony
           python3 tests/v53-smoke.py artifacts/portable-linux/symphony
+          python3 tests/v20-kernel.py artifacts/portable-linux/symphony
       - uses: actions/upload-artifact@v4
         with:
           name: symphony-linux
-          path: artifacts/release/Symphony-0.1.53-linux-x64*
+          path: artifacts/release/Symphony-0.2.0-linux-x64*
           if-no-files-found: error
 
   release:
@@ -84,15 +87,15 @@ jobs:
         run: |
           set -eu
           cd release
-          test -f Symphony-0.1.53-windows-x64-setup.exe
-          test -f Symphony-0.1.53-windows-x64.zip
-          test -f Symphony-0.1.53-linux-x64-install.sh
-          test -f Symphony-0.1.53-linux-x64.zip
-          sha256sum Symphony-0.1.53-* > SHA256SUMS
-          if gh release view v0.1.53 >/dev/null 2>&1; then
+          test -f Symphony-0.2.0-windows-x64-setup.exe
+          test -f Symphony-0.2.0-windows-x64.zip
+          test -f Symphony-0.2.0-linux-x64-install.sh
+          test -f Symphony-0.2.0-linux-x64.zip
+          sha256sum Symphony-0.2.0-* > SHA256SUMS
+          if gh release view v0.2.0 >/dev/null 2>&1; then
             echo "Release already exists; not overwriting its assets."
             exit 0
           fi
-          gh release create v0.1.53 Symphony-0.1.53-* SHA256SUMS \
-            --target "$GITHUB_SHA" --title "Symphony 0.1.53 — Standalone public release" \
-            --notes "Independent configurable public resource profiles, custom vocabulary declarations, JSON source analysis, deterministic route resolution and compatibility with earlier standalone artifacts. Self-contained Windows and Linux AMD64 installers and portable ZIPs. All qualification tests passed. 0BSD; no general neural execution runtime."
+          gh release create v0.2.0 Symphony-0.2.0-* SHA256SUMS \
+            --target "$GITHUB_SHA" --title "Symphony 0.2.0 — Optimized host and FP32 kernels" \
+            --notes "Direct canonical scanner, smaller allocations, optimized route matching, and 23 executable bounded FP32 vector operators via an explicit kernel stave. Retains earlier source and artifact compatibility. Self-contained Windows and Linux AMD64 installers and ZIPs; qualification passed. Experimental kernel runtime only, not general model training or inference."

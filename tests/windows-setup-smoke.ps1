@@ -15,7 +15,7 @@ function Test-Setup([string]$name,[int]$expected,[string[]]$arguments) {
 }
 Test-Setup occupied 1 @('--prefix',"$TestRoot/occupied",'--no-path')
 Test-Setup install 0 @('--prefix',$prefix,'--no-path')
-if((& "$prefix/symphony.exe" --version) -ne 'Symphony 0.1.53'){throw 'Installed host failed'}
+if((& "$prefix/symphony.exe" --version) -ne 'Symphony 0.2.0'){throw 'Installed host failed'}
 & "$PSScriptRoot/cli-smoke.ps1" -Executable "$prefix/symphony.exe" -TestRoot "$TestRoot/installed-cli-tests"
 @("Symphony 0.1.52 installer","path=0") | Set-Content -LiteralPath "$prefix/.symphony-install" -Encoding ascii
 Test-Setup reinstall 0 @('--prefix',$prefix,'--no-path')

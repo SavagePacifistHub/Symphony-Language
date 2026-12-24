@@ -6,10 +6,10 @@ internal static class Program
     private static readonly string[] PackageFiles =
         ["symphony.exe", "LICENSE", "README.md", "DOTNET-LICENSE.txt", "DOTNET-THIRD-PARTY-NOTICES.txt"];
     private const string Marker = ".symphony-install";
-    private const string Signature = "Symphony 0.1.53 installer";
+    private const string Signature = "Symphony 0.2.0 installer";
     private const string Help = """
-        Symphony 0.1.53 Setup (Windows AMD64)
-        Usage: Symphony-0.1.53-windows-x64-setup.exe [--prefix DIR] [--no-path] [--uninstall]
+        Symphony 0.2.0 Setup (Windows AMD64)
+        Usage: Symphony-0.2.0-windows-x64-setup.exe [--prefix DIR] [--no-path] [--uninstall]
         Default: %LOCALAPPDATA%\Programs\Symphony
         Installs for the current user without administrator access.
         --no-path leaves the user's PATH unchanged.
@@ -62,7 +62,7 @@ internal static class Program
             if (owned)
             {
                 var lines = File.ReadAllLines(marker);
-                if (lines.Length != 2 || lines[0] is not ("Symphony 0.1.52 installer" or Signature) || lines[1] is not ("path=0" or "path=1"))
+                if (lines.Length != 2 || lines[0] is not ("Symphony 0.1.52 installer" or "Symphony 0.1.53 installer" or Signature) || lines[1] is not ("path=0" or "path=1"))
                     throw new IOException("Unrecognized installation marker; refusing to alter this directory.");
                 pathAdded = lines[1] == "path=1";
             }

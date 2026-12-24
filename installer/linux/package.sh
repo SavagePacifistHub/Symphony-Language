@@ -36,8 +36,8 @@ install -m 644 README.md "$payload/README.md"
 install -m 644 "$pack/LICENSE.TXT" "$payload/DOTNET-LICENSE.txt"
 install -m 644 "$pack/THIRD-PARTY-NOTICES.TXT" "$payload/DOTNET-THIRD-PARTY-NOTICES.txt"
 # ZIP and self-extracting shell installer contain only the host and notices.
-(cd "$payload" && zip -q -j "$out/Symphony-0.1.53-linux-x64.zip" symphony LICENSE README.md DOTNET-LICENSE.txt DOTNET-THIRD-PARTY-NOTICES.txt)
-installer="$out/Symphony-0.1.53-linux-x64-install.sh"
+(cd "$payload" && zip -q -j "$out/Symphony-0.2.0-linux-x64.zip" symphony LICENSE README.md DOTNET-LICENSE.txt DOTNET-THIRD-PARTY-NOTICES.txt)
+installer="$out/Symphony-0.2.0-linux-x64-install.sh"
 cat installer/linux/install.sh > "$installer"
 tar -czf - -C "$payload" symphony LICENSE README.md DOTNET-LICENSE.txt DOTNET-THIRD-PARTY-NOTICES.txt >> "$installer"
 chmod 755 "$installer"
