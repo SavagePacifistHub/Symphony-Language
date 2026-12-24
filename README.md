@@ -2,7 +2,7 @@
 
 **Symphony 0.2.0** is an experimental, domain-specific programming language designed for defining AI models, agents, neural graphs, and bounded operations.
 
-The original experimental runtime development was discontinued due to insufficient runtime performance. The independent public 0.1.53 release introduced configurable resource profiles and standalone tooling. The 0.2.0 neural candidate adds a bounded dense neural network runtime, SIMD/FMA CPU math, training, inference, and both JIT and NativeAOT builds. Anyone may study, use, modify, or extend the language.
+The original experimental runtime development was discontinued due to insufficient runtime performance. The independent public 0.1.53 release introduced configurable resource profiles and standalone tooling. The expanded 0.2.0 release adds a bounded dense neural network runtime, SIMD/FMA CPU math, training, inference, and both JIT and NativeAOT builds. Anyone may study, use, modify, or extend the language.
 
 ## Overview
 
@@ -35,6 +35,11 @@ Download packages from the [Releases](https://github.com/SavagePacifistHub/Symph
 | `Symphony-0.2.0-linux-x64-install.sh` | Linux per-user installer |
 | `Symphony-0.2.0-windows-x64.zip` | Windows portable ZIP |
 | `Symphony-0.2.0-linux-x64.zip` | Linux portable ZIP |
+| `Symphony-0.2.0-windows-x64-aot.zip` | Windows portable NativeAOT |
+| `Symphony-0.2.0-linux-x64-aot.zip` | Linux portable NativeAOT |
+| `Symphony-0.2.0-windows-x64-aot-v3.zip` | Windows NativeAOT requiring x86-64-v3 / AVX2/FMA |
+| `Symphony-0.2.0-linux-x64-aot-v3.zip` | Linux NativeAOT requiring x86-64-v3 / AVX2/FMA |
+
 
 ### Windows
 

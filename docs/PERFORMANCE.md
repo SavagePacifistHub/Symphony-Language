@@ -43,3 +43,13 @@ A direct typed matrix multiplication test uses A and B of shape 384×384 and inc
 | AVX/FMA requested four threads | 19.748 ms |
 
 Numerical agreement is checked against the scalar implementation and an independent FP64 reference, including rectangular shapes. Parallelism is not always faster; the general kernel defaults to one thread. Model parallelism is opt-in. This measures a numerical building block, not a 9.82× whole-model training improvement. The GitHub qualification workflow runs the same benchmark with JIT and NativeAOT, and verifies that the two hosts can exchange trained SYMN1 checkpoints.
+
+
+A complete, two-epoch typed training benchmark (32 examples, 256→512→128 architecture, 197,248 weights/biases, batch 8), excluding JSON and process launch, also compared the accelerated JIT host and `DOTNET_EnableHWIntrinsic=0` fallback. Measured locally after warm-up over five runs:
+
+| Optimizer | Accelerated | Scalar | Speedup |
+| --- | ---: | ---: | ---: |
+| SGD | 50.146 ms | 108.658 ms | 2.17× |
+| AdamW | 35.016 ms | 66.350 ms | 1.89× |
+
+Loss matched within numerical rounding. These are small dense-network workloads on one machine, not a guarantee for other networks or LLM training.

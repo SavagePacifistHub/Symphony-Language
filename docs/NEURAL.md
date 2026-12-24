@@ -1,4 +1,4 @@
-# Symphony neural runtime — 0.2.0 candidate
+# Symphony neural runtime — 0.2.0
 
 Symphony has a bounded, built-in dense feed-forward neural runtime on CPU. The model describes the topology, activation, loss and training settings; the standalone host allocates FP32 parameters, performs inference, reverse-mode propagation through dense layers and mini-batch optimization, and saves/reloads checkpoints. No external ML framework is needed. It is not a general tensor graph compiler, transformer runtime, tokenizer, GPU trainer or arbitrary automatic differentiation engine.
 
@@ -44,7 +44,7 @@ Checkpoint format `SYMN1`: version, parameter count, cumulative step, SHA-256 to
 - Portable scalar reference implementation, hardware vector fallback, and runtime AVX/FMA dispatch with four independent accumulators for dot products and vectorized add-scaled operations.
 - Dense weights are contiguous per output neuron; reusable forward/backward buffers and batched gradient accumulation avoid per-example tensor allocation.
 - Kernel `MATMUL A B ROWS INNER COLS`: row-major rectangular matrix product; dimension operands are scalar values, shapes checked. Cache-blocked transpose packs the right-hand matrix for contiguous SIMD dot products. The typed host API `SymphonyCpuMath.MatMul` accepts explicit thread bounds; default single-thread avoids unnecessary parallel overhead on constrained systems.
-- JIT host (.NET, tiered compilation and dynamic PGO) and optional NativeAOT host (precompiled machine code, no JIT compiler, no reflection-based JSON serialization). `--runtime-info` identifies actual execution mode and CPU backend. Both use the same language grammar and checkpoint format. Neither is a standalone custom compiler emitting arbitrary Symphony source to machine code; AOT compiles the host and its numerical kernels.
+- JIT host (.NET, tiered compilation and dynamic PGO) and optional NativeAOT host (precompiled machine code, no JIT compiler, no reflection-based JSON serialization). `--runtime-info` identifies actual execution mode and CPU backend. The generic NativeAOT binary targets the default x64 baseline; the additional x86-64-v3 package requires AVX2/FMA-capable CPUs and includes CPU-specialized machine code. Both AOT variants and the JIT host use the same language grammar and checkpoint format. Neither is a standalone custom compiler emitting arbitrary Symphony source to machine code; AOT compiles the host and its numerical kernels.
 - Tests check vector tails, rectangular matrices against independent scalar results, XOR learning, multiclass classification, exact same-hardware split-run AdamW resume, checkpoint corruption, invalid data and old CLI contracts. Timing depends strongly on the host's available resources; benchmark actual mathematics separately from JSON, disk I/O or startup.
 
 ## Independent execution limits
