@@ -18,3 +18,15 @@ dotnet /tmp/bench-new/Bench.dll
 ```
 
 For v0.1.53, build the same host project in a separate checkout and point the benchmark at that DLL, using a distinct output directory. The kernel correctness suite is `tests/v20-kernel.py`; test against the actual installed or portable executable. The optional `tests/legacy-parity.py OLD NEW` compares existing lexical bytes, reserved plans, validation status, analysis and route output with the old host.
+
+
+## Follow-up paired measurement
+
+To limit timing drift on the shared Linux host, the exact old and new C# implementations were also compiled in one Release benchmark process under separate namespaces. Both processed the same source; after 150 warm-ups per implementation, nine pairs of 100 operations were alternated old-first/new-first. The median of within-pair speedup ratios is more conservative:
+
+| Operation | Old median (ms) | New median (ms) | Median paired speedup | Allocation reduction |
+| --- | ---: | ---: | ---: | ---: |
+| Semantic parse and validation | 2.9759 | 1.6584 | 1.86x | 52.4% |
+| SYMT1 lexical encoding | 1.7376 | 1.2419 | 1.25x | 28.4% |
+
+One earlier standalone run had overlapping local workloads and timing was noisier; the allocation measurements remained consistent. The paired results and initial measurements describe the observed range, not a guaranteed speedup. A separate 262,144-element, 12-equation kernel execution test produced the same checksum with and without hardware SIMD. It includes JSON input parsing and allocations, and did not show an end-to-end SIMD speedup (56.606 ms enabled versus 54.545 ms disabled). This is why the release does not claim accelerated training or inference.
