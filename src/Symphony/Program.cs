@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using Symphony.Language;
-using System.Text.Json;
 
 internal static class Program
 {
@@ -9,6 +8,7 @@ internal static class Program
         Symphony 0.2.0
         Usage:
           symphony --version
+          symphony --runtime-info
           symphony lex SOURCE.fgsym [--output FILE.symt1]
           symphony profile-init [--output FILE.json]
           symphony validate-profile FILE.json
@@ -16,6 +16,10 @@ internal static class Program
           symphony analyze-source SOURCE.fgsym [--model MODEL.fgsym] [--profile FILE.json] [--output FILE.json]
           symphony resolve-route AGENT.fgsym --text TEXT --model MODEL.fgsym [--profile FILE.json] [--output FILE.json]
           symphony run-kernel MODEL.fgsym --input FILE.json [--profile FILE.json] [--output FILE.json]
+          symphony neural-init MODEL.fgsym --output WEIGHTS.symn1 [--profile FILE.json]
+          symphony neural-train MODEL.fgsym --input DATA.json --output WEIGHTS.symn1 [--checkpoint OLD.symn1] [--profile FILE.json]
+          symphony neural-run MODEL.fgsym --input DATA.json --checkpoint WEIGHTS.symn1 [--output FILE.json] [--profile FILE.json]
+          symphony neural-evaluate MODEL.fgsym --input DATA.json --checkpoint WEIGHTS.symn1 [--output FILE.json] [--profile FILE.json]
           symphony compile-reserved SOURCE.fgsym [--profile FILE.json] [--output FILE.symp1]
           symphony inspect PLAN.symp1 [--output FILE]
         Binary artifacts go to stdout unless --output is specified.
@@ -29,6 +33,15 @@ internal static class Program
             Console.WriteLine($"Symphony {Version}");
             return 0;
         }
+        if (args.Length == 1 && args[0] == "--runtime-info")
+        {
+            WriteArtifact(SymphonyJson.Encode(w=>
+            {
+                w.WriteStartObject();w.WriteString("runtime",System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported?"JIT":"AOT");
+                w.WriteString("backend",SymphonyCpuMath.Backend);w.WriteNumber("processorCount",Environment.ProcessorCount);w.WriteEndObject();
+            }),null);
+            return 0;
+        }
         if (args.Length == 1 && args[0] is "--help" or "-h")
         {
             Console.WriteLine(Usage);
@@ -40,22 +53,26 @@ internal static class Program
         var init = command == "profile-init";
         var profileValidation = command == "validate-profile";
         var sourceValidation = command is "validate-source" or "analyze-source" or "resolve-route" or "run-kernel";
+        var neural = command is "neural-init" or "neural-train" or "neural-run" or "neural-evaluate";
+        sourceValidation |= neural;
         var profileAllowed = sourceValidation || command == "compile-reserved";
         if ((!init && args.Length < 2) ||
             (!init && !profileValidation && !sourceValidation && command is not ("lex" or "compile-reserved" or "inspect")) ||
             (args.Length - (init ? 1 : 2)) % 2 != 0)
             return UsageError();
-        string? modelPath = null, outputPath = null, profilePath = null, routeText = null, kernelInput = null;
+        string? modelPath = null, outputPath = null, profilePath = null, routeText = null, kernelInput = null, checkpointPath = null;
         for (var i = init ? 1 : 2; i < args.Length; i += 2)
         {
-            if (args[i] == "--model" && modelPath is null && sourceValidation)
+            if (args[i] == "--model" && modelPath is null && sourceValidation && !neural)
                 modelPath = args[i + 1];
             else if (args[i] == "--profile" && profilePath is null && profileAllowed)
                 profilePath = args[i + 1];
             else if (args[i] == "--text" && routeText is null && command == "resolve-route")
                 routeText = args[i + 1];
-            else if (args[i] == "--input" && kernelInput is null && command == "run-kernel")
+            else if (args[i] == "--input" && kernelInput is null && (command == "run-kernel" || (neural && command != "neural-init")))
                 kernelInput = args[i + 1];
+            else if (args[i] == "--checkpoint" && checkpointPath is null && neural && command != "neural-init")
+                checkpointPath = args[i + 1];
             else if (args[i] == "--output" && outputPath is null &&
                      command is not ("validate-source" or "validate-profile"))
                 outputPath = args[i + 1];
@@ -63,6 +80,9 @@ internal static class Program
         }
         if ((command == "resolve-route" && routeText is null) || (command == "run-kernel" && kernelInput is null)) return UsageError();
 
+        if (neural && ((command != "neural-init" && kernelInput is null) ||
+            ((command is "neural-init" or "neural-train") && outputPath is null) ||
+            ((command is "neural-run" or "neural-evaluate") && checkpointPath is null))) return UsageError();
         try
         {
             if (init)
@@ -110,16 +130,42 @@ internal static class Program
                 {
                     if (syntax.Kernel is null) throw new FormatException("run-kernel requires a model score with a kernel stave.");
                     var data = ReadBoundedFile(ValidateInputPath(kernelInput!, ".json"), 1, SymphonyKernel.MaximumInputBytes);
-                    WriteArtifact(JsonSerializer.SerializeToUtf8Bytes(syntax.Kernel.Execute(data)), outputPath);
+                    WriteArtifact(SymphonyJson.Kernel(syntax.Kernel.Execute(data)), outputPath);
+                }
+                else if (neural)
+                {
+                    if(syntax.Neural is null) throw new FormatException("Neural commands require a model score with a neural stave.");
+                    var spec=syntax.Neural;
+                    var network=checkpointPath is null?new SymphonyNeuralNetwork(spec):SymphonyNeuralCheckpoint.Decode(spec,
+                        ReadBoundedFile(ValidateInputPath(checkpointPath,".symn1"),1,SymphonyNeuralSpec.MaximumCheckpointBytes));
+                    if(command=="neural-init"||command=="neural-train")
+                    {
+                        if(!string.Equals(Path.GetExtension(outputPath),".symn1",StringComparison.OrdinalIgnoreCase))
+                            throw new FormatException("Neural checkpoint output must use .symn1.");
+                        if(File.Exists(Path.GetFullPath(outputPath!))) throw new IOException("Output file already exists.");
+                    }
+                    if(command=="neural-init")
+                        WriteArtifact(SymphonyNeuralCheckpoint.Encode(network),outputPath);
+                    else
+                    {
+                        var data=SymphonyNeuralData.Parse(ReadBoundedFile(ValidateInputPath(kernelInput!,".json"),1,SymphonyNeuralSpec.MaximumDataBytes),
+                            spec,command!="neural-run");
+                        if(command=="neural-train")
+                        {
+                            var report=network.Train(data);
+                            WriteArtifact(SymphonyNeuralCheckpoint.Encode(network),outputPath);
+                            WriteArtifact(SymphonyJson.Training(report),null);
+                        }
+                        else if(command=="neural-run")
+                            WriteArtifact(SymphonyJson.Predictions(network.Predict(data)),outputPath);
+                        else WriteArtifact(SymphonyJson.Evaluation(network.Evaluate(data)),outputPath);
+                    }
                 }
                 else if (command == "resolve-route")
                 {
                     if (syntax.Role != "agent") throw new FormatException("Routing requires an authored agent score.");
                     var result = SymphonyRouteRules.Resolve(syntax.Routes, routeText!);
-                    WriteArtifact(JsonSerializer.SerializeToUtf8Bytes(result, new JsonSerializerOptions
-                    {
-                        PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true
-                    }), outputPath);
+                    WriteArtifact(SymphonyJson.Route(result), outputPath);
                 }
             }
             return 0;

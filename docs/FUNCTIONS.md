@@ -2,7 +2,7 @@
 
 This reference catalogs the complete public source declaration vocabulary of Symphony 0.2.0, the registered agent voice families, model profile fields and the operation names from the original language design. It complements the [language reference](LANGUAGE.md).
 
-Symphony is a declarative, score-based AI language. A keyword such as `pulse`, `chord` or `route` is a declaration, not a conventional callable function. **A declaration being recognized is not proof that its intended operation runs.** The final standalone release implements lexing, structural source validation, non-executable reserved-model compilation, profile management, JSON source analysis, deterministic route resolution and plan inspection. Version 0.2.0 also implements 23 bounded FP32 operators inside an explicit source version 5+ kernel stave. It does not execute arbitrary model graphs, training, agents or tools. Route resolution selects role names only.
+Symphony is a declarative, score-based AI language. A keyword such as `pulse`, `chord` or `route` is a declaration, not a conventional callable function. **A declaration being recognized is not proof that its intended operation runs.** The final standalone release implements lexing, structural source validation, non-executable reserved-model compilation, profile management, JSON source analysis, deterministic route resolution and plan inspection. Version 0.2.0 also implements 24 bounded FP32 operators inside an explicit source version 5+ kernel stave. It does not execute arbitrary model graphs, training, agents or tools. Route resolution selects role names only.
 
 ## How to read this reference
 
@@ -160,6 +160,7 @@ These are all registered stave names. Their purpose is conceptual except for spe
 | model | `tool_api` | Intended tool interface policy. |
 | model | `architecture` | Model architecture definitions. |
 | model | `kernel` | Explicit bounded FP32 execution (source version 5+; see KERNEL.md). |
+| model | `neural` | Explicit dense neural topology and training settings (source version 5+; see NEURAL.md). |
 | agent | `listen` | Agent input reception. |
 | agent | `perceive` | Agent interpretation of input. |
 | agent | `decide` | Decision policy. |
@@ -284,7 +285,7 @@ The standalone source parser checks the exact profile-name/size pair; it does no
 
 ## 5. Original graph operator vocabulary
 
-These 26 names are part of the original design. A subset now has explicit executable signatures in the separate bounded kernel; the table below describes the historical design, not a general executable standard library. They explain the intended meaning of the operator names used with graph declarations. For actual signatures, limits and all 23 supported operations (including new operators), consult [KERNEL.md](KERNEL.md). The design also described indexed signals, addition, subtraction, multiplication, bounded sums, registered calls, zero initialization and seeded uniform initialization.
+These 26 names are part of the original design. A subset now has explicit executable signatures in the separate bounded kernel; the table below describes the historical design, not a general executable standard library. They explain the intended meaning of the operator names used with graph declarations. For actual signatures, limits and all 24 supported operations (including new operators), consult [KERNEL.md](KERNEL.md). The design also described indexed signals, addition, subtraction, multiplication, bounded sums, registered calls, zero initialization and seeded uniform initialization.
 
 | Operator | Intended operation |
 | --- | --- |
@@ -318,6 +319,8 @@ These 26 names are part of the original design. A subset now has explicit execut
 Note: although the actual standalone host uses CRC-32 for artifact header integrity, that implementation does not make `CRC32_IEEE` callable from a Symphony equation. The original design listed SGD and AdamW optimizers and next-token cross-entropy; none is a standalone training command. The new kernel CROSS_ENTROPY computes a scalar loss only, not gradients or training.
 
 ## 6. Standalone commands that actually run
+
+The neural candidate also provides `neural-init`, `neural-train`, `neural-run`, `neural-evaluate` and `--runtime-info`. See [neural runtime](NEURAL.md).
 
 New: `run-kernel MODEL.fgsym --input INPUT.json [--profile FILE.json] [--output RESULT.json]`; see [the executable kernel catalog](KERNEL.md).
 

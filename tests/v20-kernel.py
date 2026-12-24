@@ -56,6 +56,12 @@ with tempfile.TemporaryDirectory(prefix="symphony-kernel-") as directory:
     close(result["clipped"],[min(3,max(-3,a*2)) for a in data])
     close(result["z"],[a*2 for a in data])
     print("PASS CLAMP / scalar broadcast / chaining / tail")
+    actual=run(["input a","input b","constant rows 2","constant inner 3","constant cols 2",
+                "equation z MATMUL a b rows inner cols","emit z"],
+               {"a":[1,2,3,4,5,6],"b":[7,8,9,10,11,12]})
+    close(actual["z"],[58,64,139,154])
+    print("PASS MATMUL rectangular")
+
     for lines,data in [
       (["input x","equation z DIVIDE x x","emit z"],{"x":[0]}),
       (["input x","equation z ADD x missing","emit z"],{"x":[1]}),

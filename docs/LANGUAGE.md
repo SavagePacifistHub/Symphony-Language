@@ -34,7 +34,7 @@ The ordered header fields are:
 
 A score ends with a final `end`. The domain identifier is preserved for source compatibility; the standalone host requires no companion compiler or engine.
 
-A stave is opened by `stave NAME` and closed by `endstave`. Staves cannot nest or repeat. Model staves: tokenizer, network, inference, practice, memory, checkpoint, profile_limits, behavior, diagnostics, knowledge, output_safety, resources, tool_api, architecture, kernel (source version 5+). Agent staves: listen, perceive, decide, perform, registry, role_guidance, routing, scheduler.
+A stave is opened by `stave NAME` and closed by `endstave`. Staves cannot nest or repeat. Model staves: tokenizer, network, inference, practice, memory, checkpoint, profile_limits, behavior, diagnostics, knowledge, output_safety, resources, tool_api, architecture, kernel and neural (source version 5+). Agent staves: listen, perceive, decide, perform, registry, role_guidance, routing, scheduler.
 
 Declarations `voice`, `tensor`, `scratch`, `equation`, `motif` and `chord` belong inside a stave. The structural parser does not imply that every tensor or equation declaration can be lowered to an executable plan.
 
@@ -50,7 +50,7 @@ Authored models declare exactly one supported `tier` (strongest, strong, medium,
 
 A reserved model declares a tier, one `reserved_state` reason, and one profile_limits stave. It cannot contain executable declarations. `compile-reserved` validates the source and produces a **non-runnable** SYMP1 role-3 plan. It does not lower the full model graph or its limit values.
 
-Prototype models describe prospective profiles, not trained executable models. Version 5+ authored/prototype models may explicitly declare a bounded executable kernel stave (see [KERNEL.md](KERNEL.md)); this does not enable general model inference.
+Prototype models describe prospective profiles, not trained executable models. Version 5+ authored/prototype models may explicitly declare a bounded executable kernel stave (see [KERNEL.md](KERNEL.md)); The separate neural stave supports bounded dense-network training and inference, described in [NEURAL.md](NEURAL.md); neither enables arbitrary graph execution.
 
 ## Agents
 

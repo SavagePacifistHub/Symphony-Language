@@ -2,7 +2,7 @@
 
 **Symphony 0.2.0** is an experimental, domain-specific programming language designed for defining AI models, agents, neural graphs, and bounded operations.
 
-The original experimental runtime development was discontinued due to insufficient runtime performance. The independent public 0.1.53 release introduced configurable resource profiles and standalone tooling. Version 0.2.0 resumes public experimentation with faster parsing and 23 executable FP32 vector operators. Anyone may study, use, modify, or extend the language.
+The original experimental runtime development was discontinued due to insufficient runtime performance. The independent public 0.1.53 release introduced configurable resource profiles and standalone tooling. The 0.2.0 neural candidate adds a bounded dense neural network runtime, SIMD/FMA CPU math, training, inference, and both JIT and NativeAOT builds. Anyone may study, use, modify, or extend the language.
 
 ## Overview
 
@@ -16,10 +16,12 @@ Symphony uses the `.fgsym` source format and a score-based structure inspired by
 - Generation of SYMT1 lexical artifacts and non-executable SYMP1 plans for reserved model profiles.
 - Inspection and validation of SYMP1 plans.
 - Direct canonical source parsing, reduced lexical allocations and single-pass routing normalization.
-- Explicit bounded FP32 kernel execution: arithmetic, activations, reductions, softmax, cross-entropy, gather and one-hot.
+- Explicit bounded FP32 kernel execution, including rectangular matrix multiplication.
+- Built-in dense neural networks: layers, activations, MSE/cross-entropy, SGD/AdamW, training, inference, evaluation and resumable weights.
+- Hardware SIMD/FMA dispatch and optional precompiled NativeAOT host (see [neural reference](docs/NEURAL.md)).
 - Independently configurable public validation ceilings, custom vocabulary-size declarations, JSON source analysis, and deterministic text-to-role routing.
 
-Symphony is **not** a general-purpose neural network execution framework. A general compiler and runtime for arbitrary model training and inference were not completed. Declared operations are not necessarily executable by the standalone host.
+Symphony is **not** a general-purpose neural network execution framework. A bounded dense-network runtime is implemented; arbitrary tensor graphs, large language model training and general inference are not supported. Declared operations are not necessarily executable by the standalone host.
 
 ## Installation
 
@@ -69,6 +71,9 @@ symphony validate-source agent.fgsym --model model.fgsym --profile public.json
 symphony analyze-source model.fgsym --profile public.json --output analysis.json
 symphony resolve-route agent.fgsym --model model.fgsym --text "build a project"
 symphony run-kernel model.fgsym --input input.json --output result.json
+symphony neural-train model.fgsym --input training.json --output trained.symn1
+symphony neural-run model.fgsym --input query.json --checkpoint trained.symn1
+symphony --runtime-info
 symphony compile-reserved model.fgsym --output model.symp1
 symphony inspect model.symp1
 ```
@@ -103,7 +108,7 @@ See the [language reference](docs/LANGUAGE.md) for the source contract and the [
 
 ## Language status
 
-Existing source and artifact formats are retained. The new optional source version 5 kernel stave supports a bounded execution subset; see [kernel reference](docs/KERNEL.md), [performance measurements](docs/PERFORMANCE.md), and the complete function catalog. The general execution runtime remains incomplete. Independent modifications and forks are welcome.
+Existing source and artifact formats are retained. The new optional source version 5 kernel stave supports a bounded execution subset; see [kernel reference](docs/KERNEL.md), [performance measurements](docs/PERFORMANCE.md), and the complete function catalog. The general graph execution runtime remains incomplete; the explicit neural stave supports actual bounded dense networks. Independent modifications and forks are welcome.
 
 ## License
 

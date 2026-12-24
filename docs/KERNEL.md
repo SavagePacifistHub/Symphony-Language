@@ -33,7 +33,7 @@ symphony run-kernel MODEL.fgsym --input INPUT.json --output RESULT.json
 
 Every emitted value is an array, even a scalar. Input scalar numbers or nonempty numeric arrays are permitted. JSON duplicate, missing or unknown inputs, nonfinite results, invalid domains, overflow, and incompatible lengths are rejected (exit 65). Division by zero and negative square roots are rejected. `validate-source` checks the kernel declarations, arity, names and reference order without data. `run-kernel` checks the actual data and computation. Public profile validation applies to the enclosing score, not as a substitute for kernel execution ceilings.
 
-## 23 executable operators
+## 24 executable operators
 
 | Operation | Operands | Output |
 | --- | --- | --- |
@@ -60,6 +60,7 @@ Every emitted value is an array, even a scalar. Input scalar numbers or nonempty
 | GATHER | A INDICES | Select zero-based integer indices |
 | CROSS_ENTROPY | LOGITS INDEX | Scalar stable negative log probability for a zero-based class index |
 | ONE_HOT | INDEX SIZE | Vector with one 1 at the zero-based scalar index |
+| MATMUL | A B ROWS INNER COLS | Row-major matrix product; checked scalar dimensions |
 
 Binary elementwise operators support equal lengths or scalar broadcast. Unary operators preserve length; reductions return one element. Computations store FP32 values; SUM, MEAN, DOT, L2_NORM and softmax/cross-entropy intermediate reductions use FP64 for stability. SIMD is used when hardware supports it for binary arithmetic, min/max, simple unary functions and finite-output checks; scalar tails and fallback preserve numerical semantics within FP32 rounding. Signed-zero representation can differ across SIMD hardware.
 
@@ -68,7 +69,7 @@ Binary elementwise operators support equal lengths or scalar broadcast. Unary op
 - JSON input up to 8 MiB; maximum 262,144 elements per binding.
 - A cumulative maximum 4,194,304 elements allocated by inputs, constants and operations per execution (16 MiB of FP32 data, excluding JSON/runtime overhead).
 - Maximum 256 bindings, 128 equations, 16 outputs. Existing lexical limits remain.
-- The kernel does not imply execution of other staves or existing design-only operators.
+- MATMUL is limited to 134,217,728 cumulative multiplication terms per execution. The kernel does not imply execution of other staves or existing design-only operators. The separate [neural stave](NEURAL.md) supports dense network training.
 
 ## Performance
 

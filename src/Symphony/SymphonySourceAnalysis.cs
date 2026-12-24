@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 
 namespace Symphony.Language;
 
@@ -22,16 +21,22 @@ public static class SymphonySourceAnalysis
             }
         var tokens = source.Body.FirstOrDefault(line => line.Stave is null && line.Tokens[0] == "tokens");
         var model = source.Body.FirstOrDefault(line => line.Stave is null && line.Tokens[0] == "model");
-        var payload = new
+        return SymphonyJson.Encode(w=>
         {
-            version = source.Version, role = source.Role, state = source.State, score = source.ScoreName,
-            runnable = false,
-            model = model?.Tokens[1],
-            tokenProfile = tokens is null ? null : new { name = tokens.Tokens[1],
-                vocabulary = long.Parse(tokens.Tokens[2], CultureInfo.InvariantCulture) },
-            staves = source.Body.Where(line => line.Tokens[0] == "stave").Select(line => line.Tokens[1]).ToArray(),
-            declarations, limits
-        };
-        return JsonSerializer.SerializeToUtf8Bytes(payload, new JsonSerializerOptions { WriteIndented = true });
+            w.WriteStartObject();
+            w.WriteNumber("version",source.Version);w.WriteString("role",source.Role);w.WriteString("state",source.State);w.WriteString("score",source.ScoreName);
+            w.WriteBoolean("runnable",false);w.WriteString("model",model?.Tokens[1]);
+            if(tokens is null) w.WriteNull("tokenProfile");
+            else {w.WriteStartObject("tokenProfile");w.WriteString("name",tokens.Tokens[1]);w.WriteNumber("vocabulary",long.Parse(tokens.Tokens[2],CultureInfo.InvariantCulture));w.WriteEndObject();}
+            w.WriteStartArray("staves");foreach(var line in source.Body.Where(line=>line.Tokens[0]=="stave")) w.WriteStringValue(line.Tokens[1]);w.WriteEndArray();
+            w.WriteStartObject("declarations");foreach(var (name,count) in declarations) w.WriteNumber(name,count);w.WriteEndObject();
+            w.WriteStartObject("limits");foreach(var (name,value) in limits) {if(value is long n) w.WriteNumber(name,n);else w.WriteString(name,(string)value);}w.WriteEndObject();
+            if(source.Neural is { } spec)
+            {
+                w.WriteStartObject("neural");w.WriteNumber("inputWidth",spec.InputWidth);w.WriteNumber("outputWidth",spec.OutputWidth);w.WriteNumber("parameters",spec.Parameters);
+                w.WriteBoolean("trainable",true);w.WriteString("backend",SymphonyCpuMath.Backend);w.WriteEndObject();
+            }
+            w.WriteEndObject();
+        },true);
     }
 }

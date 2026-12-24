@@ -2,7 +2,7 @@ name: Build and verify standalone Symphony
 
 on:
   push:
-    branches: [main, "release/0.2.0"]
+    branches: [main, "release/0.2.0", "neural/0.2.0"]
     paths:
       - 'src/**'
       - 'installer/**'
@@ -39,6 +39,36 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/v20-kernel.py ./artifacts/portable-win/symphony.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/neural-smoke.py ./artifacts/portable-win/symphony.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: JIT CPU math verification and benchmark
+        shell: pwsh
+        run: dotnet run --project tests/neural-math/NeuralMath.csproj -c Release
+      - name: Build native AOT Windows host and benchmark
+        shell: pwsh
+        run: |
+          dotnet publish src/Symphony/Symphony.csproj -c Release -r win-x64 -p:PublishAot=true -p:PublishSingleFile=false -o artifacts/native-win
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet publish tests/neural-math/NeuralMath.csproj -c Release -r win-x64 -p:PublishAot=true -p:PublishSingleFile=false -o artifacts/native-math-win
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Qualify native AOT Windows executable and archive
+        shell: pwsh
+        run: |
+          $runtime = & ./artifacts/native-win/symphony.exe --runtime-info | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $runtime.runtime -ne "AOT") { throw "Expected a native AOT executable" }
+          python tests/v53-smoke.py ./artifacts/native-win/symphony.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/v20-kernel.py ./artifacts/native-win/symphony.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/neural-smoke.py ./artifacts/native-win/symphony.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/neural-cross-runtime.py ./artifacts/portable-win/symphony.exe ./artifacts/native-win/symphony.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./artifacts/native-math-win/NeuralMath.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force artifacts/aot-payload-win | Out-Null
+          Copy-Item ./artifacts/native-win/symphony.exe,./artifacts/portable-win/LICENSE,./artifacts/portable-win/README.md,./artifacts/portable-win/DOTNET-LICENSE.txt,./artifacts/portable-win/DOTNET-THIRD-PARTY-NOTICES.txt artifacts/aot-payload-win/
+          Compress-Archive -LiteralPath (Get-ChildItem artifacts/aot-payload-win -File).FullName -DestinationPath artifacts/release/Symphony-0.2.0-windows-x64-aot.zip
       - uses: actions/upload-artifact@v4
         with:
           name: symphony-windows
@@ -62,6 +92,24 @@ jobs:
           chmod +x artifacts/portable-linux/symphony
           python3 tests/v53-smoke.py artifacts/portable-linux/symphony
           python3 tests/v20-kernel.py artifacts/portable-linux/symphony
+          python3 tests/neural-smoke.py artifacts/portable-linux/symphony
+      - name: JIT CPU math verification and benchmark
+        run: dotnet run --project tests/neural-math/NeuralMath.csproj -c Release
+      - name: Build native AOT Linux host and benchmark
+        run: |
+          dotnet publish src/Symphony/Symphony.csproj -c Release -r linux-x64 -p:PublishAot=true -p:PublishSingleFile=false -o artifacts/native-linux
+          dotnet publish tests/neural-math/NeuralMath.csproj -c Release -r linux-x64 -p:PublishAot=true -p:PublishSingleFile=false -o artifacts/native-math-linux
+      - name: Qualify native AOT Linux executable and archive
+        run: |
+          artifacts/native-linux/symphony --runtime-info | python3 -c 'import json,sys; assert json.load(sys.stdin)["runtime"]=="AOT"'
+          python3 tests/v53-smoke.py artifacts/native-linux/symphony
+          python3 tests/v20-kernel.py artifacts/native-linux/symphony
+          python3 tests/neural-smoke.py artifacts/native-linux/symphony
+          python3 tests/neural-cross-runtime.py artifacts/portable-linux/symphony artifacts/native-linux/symphony
+          artifacts/native-math-linux/NeuralMath
+          mkdir -p artifacts/aot-payload-linux
+          cp artifacts/native-linux/symphony artifacts/portable-linux/{LICENSE,README.md,DOTNET-LICENSE.txt,DOTNET-THIRD-PARTY-NOTICES.txt} artifacts/aot-payload-linux/
+          (cd artifacts/aot-payload-linux && zip -q -j ../release/Symphony-0.2.0-linux-x64-aot.zip symphony LICENSE README.md DOTNET-LICENSE.txt DOTNET-THIRD-PARTY-NOTICES.txt)
       - uses: actions/upload-artifact@v4
         with:
           name: symphony-linux
@@ -91,6 +139,8 @@ jobs:
           test -f Symphony-0.2.0-windows-x64.zip
           test -f Symphony-0.2.0-linux-x64-install.sh
           test -f Symphony-0.2.0-linux-x64.zip
+          test -f Symphony-0.2.0-linux-x64-aot.zip
+          test -f Symphony-0.2.0-windows-x64-aot.zip
           sha256sum Symphony-0.2.0-* > SHA256SUMS
           if gh release view v0.2.0 >/dev/null 2>&1; then
             echo "Release already exists; not overwriting its assets."

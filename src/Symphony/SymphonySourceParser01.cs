@@ -20,7 +20,7 @@ public static class SymphonySourceParser01
     private static readonly HashSet<string> ModelStaves = new(StringComparer.OrdinalIgnoreCase)
     {
         "tokenizer", "network", "inference", "practice", "memory", "checkpoint", "profile_limits",
-        "behavior", "diagnostics", "knowledge", "output_safety", "resources", "tool_api", "architecture", "kernel"
+        "behavior", "diagnostics", "knowledge", "output_safety", "resources", "tool_api", "architecture", "kernel", "neural"
     };
     private static readonly HashSet<string> AgentStaves = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -115,8 +115,8 @@ public static class SymphonySourceParser01
                 var allowedStaves = role == "model" ? ModelStaves : AgentStaves;
                 if (!allowedStaves.Contains(tokens[1]))
                     throw At(record, $"stave '{tokens[1]}' is not declared for role {role}");
-                if (string.Equals(tokens[1], "kernel", StringComparison.OrdinalIgnoreCase) && version < 5)
-                    throw At(record, "kernel requires source version 5 or later");
+                if ((string.Equals(tokens[1], "kernel", StringComparison.OrdinalIgnoreCase) || string.Equals(tokens[1], "neural", StringComparison.OrdinalIgnoreCase)) && version < 5)
+                    throw At(record, "kernel and neural require source version 5 or later");
                 if (!staveNames.Add(tokens[1]))
                     throw At(record, "stave name is duplicated");
                 activeStave = tokens[1];
@@ -141,6 +141,11 @@ public static class SymphonySourceParser01
                 {
                     if (tokens[0] is not ("input" or "constant" or "equation" or "emit"))
                         throw At(record, "kernel supports input, constant, equation and emit only");
+                }
+                else if (string.Equals(activeStave, "neural", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (tokens[0] is not ("input" or "dense" or "loss" or "optimizer" or "learning_rate" or "weight_decay" or "gradient_clip" or "batch" or "epochs" or "seed" or "threads"))
+                        throw At(record, "unknown neural declaration");
                 }
                 else if (!KnownDeclarationKeywords.Contains(tokens[0]))
                     throw At(record, $"unknown Symphony declaration '{tokens[0]}'");
@@ -179,6 +184,7 @@ public static class SymphonySourceParser01
         return new SymphonySourceDocument(version, role, state, scoreName, body.AsReadOnly())
         {
             Kernel = role == "model" ? SymphonyKernel.Compile(body) : null,
+            Neural = role == "model" ? SymphonyNeuralSpec.Compile(body) : null,
             Routes = role == "agent" ? SymphonyRouteRules.Parse(body) : []
         };
     }
@@ -448,6 +454,7 @@ public sealed record SymphonySourceDocument(
     IReadOnlyList<SymphonySourceLine> Body)
 {
     public SymphonyKernel.Plan? Kernel { get; init; }
+    public SymphonyNeuralSpec? Neural { get; init; }
     public IReadOnlyList<SymphonyRouteRules.Rule> Routes { get; init; } = [];
 }
 

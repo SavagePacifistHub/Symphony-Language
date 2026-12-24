@@ -109,12 +109,14 @@ public sealed class SymphonyResourceProfile
         }
     }
 
-    public byte[] Encode()
+    public byte[] Encode() => SymphonyJson.Encode(w=>
     {
-        var fields = new Dictionary<string, object>();
-        foreach (var (name, value) in limits)
-            fields.Add(name, value.HasValue ? (object)value.Value : "unlimited");
-        return JsonSerializer.SerializeToUtf8Bytes(new { schema = 1, limits = fields },
-            new JsonSerializerOptions { WriteIndented = true });
-    }
+        w.WriteStartObject(); w.WriteNumber("schema",1); w.WriteStartObject("limits");
+        foreach(var (name,value) in limits)
+        {
+            if(value.HasValue) w.WriteNumber(name,value.Value);
+            else w.WriteString(name,"unlimited");
+        }
+        w.WriteEndObject();w.WriteEndObject();
+    },true);
 }

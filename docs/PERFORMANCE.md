@@ -30,3 +30,16 @@ To limit timing drift on the shared Linux host, the exact old and new C# impleme
 | SYMT1 lexical encoding | 1.7376 | 1.2419 | 1.25x | 28.4% |
 
 One earlier standalone run had overlapping local workloads and timing was noisier; the allocation measurements remained consistent. The paired results and initial measurements describe the observed range, not a guaranteed speedup. A separate 262,144-element, 12-equation kernel execution test produced the same checksum with and without hardware SIMD. It includes JSON input parsing and allocations, and did not show an end-to-end SIMD speedup (56.606 ms enabled versus 54.545 ms disabled). This is why the release does not claim accelerated training or inference.
+
+## Neural candidate — FP32 arithmetic benchmark
+
+A direct typed matrix multiplication test uses A and B of shape 384×384 and includes packing the right-hand matrix and result calculation, but not CLI startup, JSON parsing, serialization or disk I/O. Seven alternating pairs (each timing averages three full operations); the same CPU backend is run with ISA acceleration disabled and enabled. Local Linux AMD64, .NET 11 JIT, AVX/FMA capable CPU:
+
+| Implementation | Median |
+| --- | ---: |
+| Scalar one thread | 75.333 ms |
+| AVX/FMA one thread | 7.769 ms |
+| Median within-pair speedup | **9.82×** |
+| AVX/FMA requested four threads | 19.748 ms |
+
+Numerical agreement is checked against the scalar implementation and an independent FP64 reference, including rectangular shapes. Parallelism is not always faster; the general kernel defaults to one thread. Model parallelism is opt-in. This measures a numerical building block, not a 9.82× whole-model training improvement. The GitHub qualification workflow runs the same benchmark with JIT and NativeAOT, and verifies that the two hosts can exchange trained SYMN1 checkpoints.

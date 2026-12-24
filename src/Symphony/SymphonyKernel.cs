@@ -19,7 +19,7 @@ public static class SymphonyKernel
     {
         ADD, SUBTRACT, MULTIPLY, DIVIDE, MAXIMUM, MINIMUM, NEGATE, ABS, RELU, SQRT,
         EXP, LOG, SIGMOID, TANH, SUM, MEAN, L2_NORM, DOT, STABLE_SOFTMAX, CLAMP,
-        GATHER, CROSS_ENTROPY, ONE_HOT
+        GATHER, CROSS_ENTROPY, ONE_HOT, MATMUL
     }
     private sealed record Step(int Destination, Operator Operation, int[] Operands, int Line);
     public sealed class Plan
@@ -70,6 +70,7 @@ public static class SymphonyKernel
                 if (slots[slot] is null) throw new FormatException("Missing kernel input.");
             foreach (var (slot,value) in Constants) { Charge(1); slots[slot] = [value]; }
 
+            long matrixTerms=0;
             foreach (var step in steps)
             {
                 try
@@ -77,7 +78,26 @@ public static class SymphonyKernel
                     var a = slots[step.Operands[0]];
                     var b = step.Operands.Length > 1 ? slots[step.Operands[1]] : null;
                     var c = step.Operands.Length > 2 ? slots[step.Operands[2]] : null;
-                    int count = OutputCount(step.Operation,a,b,c);
+                    int count;
+                    if(step.Operation==Operator.MATMUL)
+                    {
+                        int rows=Index(Scalar(c!),MaximumElements+1);
+                        int inner=Index(Scalar(slots[step.Operands[3]]),MaximumElements+1);
+                        int columns=Index(Scalar(slots[step.Operands[4]]),MaximumElements+1);
+                        if(rows==0||inner==0||columns==0||(long)rows*inner!=a.Length||
+                            (long)inner*columns!=b!.Length||(long)rows*columns>MaximumElements)
+                            throw new FormatException("Invalid MATMUL shapes.");
+                        matrixTerms+=(long)rows*inner*columns;
+                        if(matrixTerms>134_217_728) throw new FormatException("MATMUL work budget exceeded.");
+                        count=rows*columns;
+                        Charge(count);
+                        var matrix=new float[count];
+                        SymphonyCpuMath.MatMul(a,b,matrix,rows,inner,columns,1);
+                        RequireFinite(matrix);
+                        slots[step.Destination]=matrix;
+                        continue;
+                    }
+                    count = OutputCount(step.Operation,a,b,c);
                     Charge(count);
                     var result = new float[count];
                     Calculate(step.Operation,a,b,c,result);
@@ -147,6 +167,7 @@ public static class SymphonyKernel
     private static int Arity(Operator op) => op switch
     {
         Operator.CLAMP => 3,
+        Operator.MATMUL => 5,
         Operator.ADD or Operator.SUBTRACT or Operator.MULTIPLY or Operator.DIVIDE or
         Operator.MAXIMUM or Operator.MINIMUM or Operator.DOT or Operator.GATHER or
         Operator.CROSS_ENTROPY or Operator.ONE_HOT => 2,
