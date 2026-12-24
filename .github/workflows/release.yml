@@ -1,0 +1,98 @@
+name: Build and verify standalone Symphony
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'installer/**'
+      - 'tests/**'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: symphony-public-release
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.100'
+      - name: Build Windows packages
+        shell: pwsh
+        run: ./installer/windows/package.ps1
+      - name: Qualify Windows installer and installed host
+        shell: pwsh
+        run: ./tests/windows-setup-smoke.ps1 -Installer ./artifacts/release/Symphony-0.1.53-windows-x64-setup.exe -TestRoot ./artifacts/windows-qualification
+      - name: Qualify portable Windows ZIP and public features
+        shell: pwsh
+        run: |
+          Expand-Archive -LiteralPath ./artifacts/release/Symphony-0.1.53-windows-x64.zip -DestinationPath ./artifacts/portable-win
+          python tests/v53-smoke.py ./artifacts/portable-win/symphony.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: symphony-windows
+          path: artifacts/release/Symphony-0.1.53-windows-x64*
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.100'
+      - name: Build Linux packages
+        run: sh installer/linux/package.sh
+      - name: Qualify Linux installer and installed host
+        run: python3 tests/linux-setup-smoke.py artifacts/release/Symphony-0.1.53-linux-x64-install.sh
+      - name: Qualify portable Linux ZIP and public features
+        run: |
+          unzip -q artifacts/release/Symphony-0.1.53-linux-x64.zip -d artifacts/portable-linux
+          chmod +x artifacts/portable-linux/symphony
+          python3 tests/v53-smoke.py artifacts/portable-linux/symphony
+      - uses: actions/upload-artifact@v4
+        with:
+          name: symphony-linux
+          path: artifacts/release/Symphony-0.1.53-linux-x64*
+          if-no-files-found: error
+
+  release:
+    needs: [windows, linux]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: symphony-*
+          merge-multiple: true
+          path: release
+      - name: Publish standalone release if it does not exist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          cd release
+          test -f Symphony-0.1.53-windows-x64-setup.exe
+          test -f Symphony-0.1.53-windows-x64.zip
+          test -f Symphony-0.1.53-linux-x64-install.sh
+          test -f Symphony-0.1.53-linux-x64.zip
+          sha256sum Symphony-0.1.53-* > SHA256SUMS
+          if gh release view v0.1.53 >/dev/null 2>&1; then
+            echo "Release already exists; not overwriting its assets."
+            exit 0
+          fi
+          gh release create v0.1.53 Symphony-0.1.53-* SHA256SUMS \
+            --target "$GITHUB_SHA" --title "Symphony 0.1.53 — Standalone public release" \
+            --notes "Independent configurable public resource profiles, custom vocabulary declarations, JSON source analysis, deterministic route resolution and compatibility with earlier standalone artifacts. Self-contained Windows and Linux AMD64 installers and portable ZIPs. All qualification tests passed. 0BSD; no general neural execution runtime."
